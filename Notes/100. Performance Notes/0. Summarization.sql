@@ -2,28 +2,61 @@
 
 
 -- TABLE DESIGN STRATEGIES
--- 1. Avoid over normalizing table since it make query to use JOIN operations.
+-- 1. Avoid over normalizing table since it make query to use more JOIN operations to fullfill data.
 -- 2. Normalize table only when it has many duplicate values, or consists of large object data/ row overflow data.
 -- 3. Make clustered index as narrow as possible, and make it ever-increasing.
 
 
 
+-- INDEX DESIGN STRATEGIES
+-- 1. Clustered index:
+--	+ spread-out insert using hash value:
+--		- low contention, better parallel inserts
+--		- but more page splits, more fragmentation, worse range scan
+--	+ sequential insert:
+--		- low fragmentation, few page splis, greate range scan
+--		- but potential latch hotspot (high insertions occurs concurrently at the same table).
+--		* possible solution to reduce last-page contention using option: WITH (OPTIMIZE_FOR_SEQUENTIAL_KEY = ON)
 
--- QUERY STRATEGIES
+
+
+-- QUERY PLAN STRATEGIES
 -- 1. Reduce the code paths (less wotk is performed and avoid contention points):
 --	+ Parameterized queries: utilizing parameterized queries and stored procedure to reduce the cost of generating execution plans.
 --	+ Fully Qualified Names: fully qualifying names of all objects helps remove the code paths required to resolve names
 
 
 
--- DIAGNOSING AND TROUBLESHOOTING
--- 1. Monitor CPU consumption, I/O disk operations, memory usage, throughput (via transactions/seconds), ...
---	+ Low CPU utilization and high throughput, increasing latch wait times -> latch contention.
---	+ CPU increasing disproportionate to throughput, high number of spins and backoffs -> possible spinlock contention.
---	+ High lock waits count -> lock contention.
--- 2. Inspect workload of high concurrency system
---	+ Identify if there are many queries against a single table concurrently.
---	+ Number of connections one SQL Server is limit while there are much higher number of requests on BE server (requests are forced to be wait) -> connection pool size could be limit.
+-- QUERY STRATEGIES
+-- 1. Search word/phrase in a text document: consider store the document in a seperate table -> create full-text index and use full-text query
+--	+ Full text query perform search on each tokens, not the whole text data -> much faster then LIKE query.
+-- 2. Use User Definded Functions (UDFs)
+--	+ try to create function that is inlinable as possible -> enable INLINE option for each query
+--	+ This prevents the context switching caller and invoked function 
+
+
+
+-- MONITORING, DIAGNOSING AND RESOLVING
+-- 1. Lock contention:
+--	+ High lock waits count
+--	+ Low CPU usage, low throughput
+-- 2. Latch contention:
+--	+ Low CPU utilization and high throughput
+--	+ Rapidly increasing latch wait times during a period.
+--	+ Identify whether there are excessive contentions on tempdb or in-memory structure -> use appropriate solutions for each scenario.
+-- 3. Spinlock contention (possible symptoms):
+--	+ CPU increasing disproportionate to throughput.
+--	+ High number of spins and backoffs.
+-- 4. Deadlock
+-- 5. Overhead systems
+--	+ Many active sessions are running, many requests receive -> very busy concurrency system (upgrade hardware, optimize query, use other strategies to handle concurrency, ...)
+--	+ CPU does not reach it max, and memory usage is at peak -> increase memory; use parallel query to make use of CPU strength.
+--	+ High CPU usage -> upgrade CPU; identify bottleneck and fix it (bad query, lock, waiting, ...)
+--	+ High disk I/O operations: upgrade I/O subsystem and may physically seperate it with the SQL server system; reduce tempdb usage, use in-memory tempdb (if memory is available).
+--	+ High response time, but low resource usage -> inspect connection pool limit (increase its limit if neccessary); resolve lock, wait time of queries.
+--	+ Large number of queries against small number of tables concurrently -> distribute the queries to replicas; use lowest transaction level for high reads.
+--
+
 
 
 -- If a query is slow, go check
