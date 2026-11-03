@@ -37,7 +37,7 @@ SELECT @majorver = (@@microsoftversion / 0x1000000) & 0xff, @minorver = (@@micro
 
 -- Iterate through databases to retrieve each database LVFs information
 --DECLARE csr CURSOR FAST_FORWARD FOR SELECT name FROM master..sysdatabases WHERE dbid > 4 AND DATABASEPROPERTYEX(name,'status') = 'ONLINE' AND DATABASEPROPERTYEX(name,'Updateability') = 'READ_WRITE' AND name <> 'tempdb' AND name <> 'ReportServerTempDB'
-DECLARE csr CURSOR FAST_FORWARD FOR SELECT name FROM master.sys.databases WHERE is_read_only = 0 AND state = 0 AND database_id <> 2;
+DECLARE csr CURSOR FAST_FORWARD FOR SELECT name FROM master.sys.databases WHERE is_read_only = 0 AND state = 0 AND database_id <> 2 AND database_id = 24;
 OPEN csr
 FETCH NEXT FROM csr INTO @dbname
 WHILE (@@FETCH_STATUS <> -1)

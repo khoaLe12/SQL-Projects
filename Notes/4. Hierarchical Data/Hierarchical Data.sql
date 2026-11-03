@@ -28,6 +28,8 @@ GO
 
 
 
+CREATE DATABASE SQLTestDB
+GO
 
 
 
@@ -155,8 +157,24 @@ BEGIN
 END
 GO
 
+INSERT Org_T1(EmployeeId, EmployeeName)
+VALUES (HIERARCHYID::GetRoot(), 'CEO')
 
+EXECUTE AddEmp '/', 'BOSS 1'
+EXECUTE AddEmp '/', 'BOSS 2'
+EXECUTE AddEmp '/', 'BOSS 3'
 
+EXECUTE AddEmp '/1/', 'Manager 1'
+EXECUTE AddEmp '/1/', 'Manager 2'
+EXECUTE AddEmp '/2/', 'Manager 3'
+EXECUTE AddEmp '/3/', 'Manager 4'
+
+EXECUTE AddEmp '/1/1/', 'Employee 1'
+EXECUTE AddEmp '/1/1/', 'Employee 2'
+EXECUTE AddEmp '/3/1/', 'Employee 3'
+EXECUTE AddEmp '/3/2/', 'Employee 4'
+
+SELECT CAST(EmployeeId AS Nvarchar(50)) AS lv, * FROM Org_T1 ORDER BY EmployeeId
 
 
 
@@ -206,7 +224,7 @@ GO
 EXECUTE AddEmp_T2 0x58, 'Mary';
 GO
 
-SELECT *, CASt(EmployeeId AS Nvarchar(100)) AS id FROM Org_T2;
+SELECT CAST(EmployeeId AS Nvarchar(100)) AS lv, * FROM Org_T2;
 
 
 
@@ -229,7 +247,7 @@ GO
 
 -- MOVE SUBTREES
 -- Create a procedure to move subtree of @oldMgr to @newMgr
--- Or Takes the subtree of @oldMgr and makes it (including @oldMgr) a subtree of @newMgr.
+-- Or Takes the subtree of @oldMgr (including @oldMgr) and makes it a subtree of @newMgr.
 USE SQLTestDB
 
 SELECT 
@@ -275,6 +293,10 @@ BEGIN
 
     COMMIT;
 END
+GO
 
 -- Move Country 'Brazil' to Continent 'Antarctica'
 EXEC MoveLocation 'Brazil', 'Antarctica'
+
+-- Move Contry 'Brazil' to continent 'South America'
+EXEC MoveLocation 'Brazil', 'South America'
