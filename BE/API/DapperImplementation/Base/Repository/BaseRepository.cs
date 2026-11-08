@@ -1,4 +1,5 @@
-﻿using API.Models.BaseModel;
+﻿using API.DapperImplementation.Common;
+using API.Models.BaseModel;
 using API.Models.SysEntities;
 using Dapper;
 using Newtonsoft.Json.Linq;
@@ -7,11 +8,21 @@ using System.Globalization;
 
 namespace API.DapperImplementation.Base.Repository;
 
-public interface IBaseRepository { }
-
-public abstract class BaseRepository : IBaseRepository
+public interface IBaseRepository 
 {
-    private readonly AdventureWorks2025Connection _connection;
+    void ExecuteNonQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
+    dynamic ExecuteScalar(string scName, string spName, ref DynamicParameters dynamicParameters);
+    IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
+    IEnumerable<T> ExecuteQuery<T>(string scName, string spName, ref DynamicParameters dynamicParameters) where T : BaseEntity;
+    dynamic? ExecuteQuerySingle(string scName, string spName, ref DynamicParameters dynamicParameters);
+    List<List<dynamic>> ExecuteMultiQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
+    T? QuerySingleSystemTable<T>(string sp_name, DynamicParameters parameters) where T : SysEntity;
+    IEnumerable<T> QuerySystemTables<T>(string sp_name, DynamicParameters parameters) where T : SysEntity;
+}
+
+internal abstract class BaseRepository : IBaseRepository
+{
+    private readonly IConnection _connection;
     protected Dictionary<Type, object> DefaultValues = new Dictionary<Type, object>
     {
         { typeof(string), "" },
@@ -22,7 +33,7 @@ public abstract class BaseRepository : IBaseRepository
         { typeof(TimeOnly), new TimeOnly(0, 0, 0) }
     };
 
-    public BaseRepository(AdventureWorks2025Connection connection)
+    protected BaseRepository(IConnection connection)
     {
         _connection = connection;
     }
@@ -32,62 +43,62 @@ public abstract class BaseRepository : IBaseRepository
         DefaultValues = defaultValues;
     }
 
-    protected void ExecuteNonQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
+    public void ExecuteNonQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
     {
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
         _connection.ExecuteNonQuery(scName, spName, dynamicParameters);
     }
 
-    protected dynamic ExecuteScalar(string scName, string spName, ref DynamicParameters dynamicParameters)
+    public dynamic ExecuteScalar(string scName, string spName, ref DynamicParameters dynamicParameters)
     {
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
         var result = _connection.ExecuteScalar(scName, spName, dynamicParameters);
         return result;
     }
 
-    protected IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
+    public IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
     {
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
-        var result = _connection.ExecuteQuery(scName, spName, dynamicParameters);
+        var result = _connection.ExecuteQuery(scName, spName, dynamicParameters, true);
         return result;
     }
 
-    protected IEnumerable<T> ExecuteQuery<T>(string scName, string spName, ref DynamicParameters dynamicParameters) where T : BaseEntity
+    public IEnumerable<T> ExecuteQuery<T>(string scName, string spName, ref DynamicParameters dynamicParameters) where T : BaseEntity
     {
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
         var result = _connection.ExecuteQuery<T>("dbo", spName, dynamicParameters);
         return result;
     }
 
-    protected dynamic? ExecuteQuerySingle(string scName, string spName, ref DynamicParameters dynamicParameters)
+    public dynamic? ExecuteQuerySingle(string scName, string spName, ref DynamicParameters dynamicParameters)
     {
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
         var result = _connection.ExecuteSingleOrDefault(scName, spName, dynamicParameters);
         return result;
     }
 
-    protected List<List<dynamic>> ExecuteMultiQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
+    public List<List<dynamic>> ExecuteMultiQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
     {
         var datas = new List<List<dynamic>>();
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
         return _connection.ExecuteMultiQuery(scName, spName, dynamicParameters);
     }
 
-    protected T? QuerySingleSystemTable<T>(string sp_name, DynamicParameters parameters) where T : SysEntity
+    public T? QuerySingleSystemTable<T>(string sp_name, DynamicParameters parameters) where T : SysEntity
     {
         parameters = getParamForProc("dbo", sp_name, parameters);
         var result = _connection.ExecuteQuery<T>("dbo", sp_name, parameters);
         return result.FirstOrDefault();
     }
 
-    protected IEnumerable<T> QuerySystemTables<T>(string sp_name, DynamicParameters parameters) where T : SysEntity
+    public IEnumerable<T> QuerySystemTables<T>(string sp_name, DynamicParameters parameters) where T : SysEntity
     {
         parameters = getParamForProc("dbo", sp_name, parameters);
         var result = _connection.ExecuteQuery<T>("dbo", sp_name, parameters);
         return result;
     }
 
-    protected virtual DynamicParameters getParamForProc(string scName, string spName, DynamicParameters parameters)
+    protected DynamicParameters getParamForProc(string scName, string spName, DynamicParameters parameters)
     {
         DynamicParameters result = new DynamicParameters();
 
@@ -186,7 +197,7 @@ public abstract class BaseRepository : IBaseRepository
         return result;
     }
 
-    protected virtual DynamicParameters getParamForProc(string scName, string spName, JObject parameters)
+    protected DynamicParameters getParamForProc(string scName, string spName, JObject parameters)
     {
         DynamicParameters result = new DynamicParameters();
 

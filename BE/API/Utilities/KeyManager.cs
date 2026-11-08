@@ -1,7 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
 
-namespace API.Common;
+namespace API.Utilities;
 
 public interface IKeyManager
 {
@@ -23,30 +23,30 @@ public class KeyManager : IKeyManager
         JWTKey = RSA.Create();
         Key = RSA.Create();
 
-        if (File.Exists("jwt.key"))
+        if (File.Exists("keys\\jwt.key"))
         {
-            var jwtKeyData = File.ReadAllBytes("jwt.key");
+            var jwtKeyData = File.ReadAllBytes("keys\\jwt.key");
             JWTKey.ImportRSAPrivateKey(jwtKeyData, out _);
         }
         else
         {
-            File.WriteAllBytes("jwt.key", JWTKey.ExportRSAPrivateKey());
+            File.WriteAllBytes("keys\\jwt.key", JWTKey.ExportRSAPrivateKey());
         }
 
-        if (File.Exists("key"))
+        if (File.Exists("keys\\key"))
         {
-            var keyData = File.ReadAllBytes("key");
+            var keyData = File.ReadAllBytes("keys\\key");
             Key.ImportRSAPrivateKey(keyData, out _);
         }
         else
         {
-            File.WriteAllBytes("key", Key.ExportRSAPrivateKey());
+            File.WriteAllBytes("keys\\key", Key.ExportRSAPrivateKey());
         }
 
-        if (File.Exists("apiKey"))
+        if (File.Exists("keys\\apiKey"))
         {
             // Base64 Decode
-            var base64Key = File.ReadAllText("apiKey");
+            var base64Key = File.ReadAllText("keys\\apiKey");
             var keyBytes = Convert.FromBase64String(base64Key);
             ApiKey = Encoding.UTF8.GetString(keyBytes);
         }
@@ -70,17 +70,17 @@ public class KeyManager : IKeyManager
             ApiKey = stringBuilder.ToString();
             var keyBytes = Encoding.UTF8.GetBytes(ApiKey);
             var base64Key = Convert.ToBase64String(keyBytes);
-            File.WriteAllText("apiKey", base64Key);
+            File.WriteAllText("keys\\apiKey", base64Key);
         }
 
-        if (File.Exists("salt"))
+        if (File.Exists("keys\\salt"))
         {
-            Salt = File.ReadAllBytes("salt");
+            Salt = File.ReadAllBytes("keys\\salt");
         }
         else
         {
             Salt = GenerateSalt(16);
-            File.WriteAllBytes("salt", Salt);
+            File.WriteAllBytes("keys\\salt", Salt);
         }
     }
 

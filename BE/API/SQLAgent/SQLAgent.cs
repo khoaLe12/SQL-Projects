@@ -1,6 +1,7 @@
 ﻿using API.Common;
-using API.Constant;
 using API.DapperImplementation.Base.Repository;
+using API.DapperImplementation.Repositories;
+using API.DapperImplementation.Services;
 using Dapper;
 using Newtonsoft.Json.Linq;
 
@@ -28,11 +29,8 @@ public class SQLAgent : BackgroundService
 
         using (var scope = Services.CreateScope())
         {
-            ICommonRepository commonRepository = scope.ServiceProvider.GetRequiredService<ICommonRepository>();
-
-            DynamicParameters parameters = new DynamicParameters();
-            JObject configuration = JObject.FromObject(commonRepository.ExecuteQuerySingle("dbo", Constant.Constant.SYSTEM_CONFIGURATION_GET, ref parameters));
-
+            ISystemService systemService = scope.ServiceProvider.GetRequiredService<ISystemService>();
+            JObject? configuration = systemService.GetSystemConfigurations();
             if (configuration != null)
             {
                 if (configuration.TryGetValue("full_backup_interval", out JToken? fullBackupIntervalToken) && fullBackupIntervalToken != null && fullBackupIntervalToken.Type == JTokenType.Integer)
@@ -54,17 +52,9 @@ public class SQLAgent : BackgroundService
             }
 
             IBackupRepository backupRepository = scope.ServiceProvider.GetRequiredService<IBackupRepository>();
-
-            parameters = new DynamicParameters();
-
-            dynamic? lfb = backupRepository.ExecuteQuerySingle("dbo", Constant.Constant.FULL_BACKUP_GET_LAST, ref parameters);
-            if (lfb != null) lastFullBackup = JObject.FromObject(lfb);
-
-            dynamic? ldb = backupRepository.ExecuteQuerySingle("dbo", Constant.Constant.DIFFERENTIAL_BACKUP_GET_LAST, ref parameters);
-            if (ldb != null) lastDifferentialBackup = JObject.FromObject(ldb);
-
-            dynamic? llb = backupRepository.ExecuteQuerySingle("dbo", Constant.Constant.LOG_BACKUP_GET_LAST, ref parameters);
-            if (llb != null) lastLogBackup = JObject.FromObject(llb);
+            lastFullBackup = JObject.FromObject(backupRepository.GetLastFullBackup() ?? "");
+            lastDifferentialBackup = JObject.FromObject(backupRepository.GetLastDifferentialBackup() ?? "");
+            lastLogBackup = JObject.FromObject(backupRepository.GetLastLogBackup() ?? "");
         }
 
 
@@ -81,7 +71,6 @@ public class SQLAgent : BackgroundService
                     {
                         TimeSpan different = estimatedTime - now;
                         await Task.Delay(different, stoppingToken);
-                        return;
                     }
                 }
             }
@@ -142,16 +131,8 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        IBackupRepository backupRepository = scope.ServiceProvider.GetRequiredService<IBackupRepository>();
-                        DynamicParameters parameters = new DynamicParameters();
-                        parameters.Add("db_name", Constant.Constant.DB_NAME);
-                        backupRepository.ExecuteNonQuery("dbo", Constant.Constant.FULL_BACKUP, ref parameters);
-                        int resultInt = parameters.Get<int>("@pRet");
-                        int recoveryId = parameters.Get<int>("@pRecovery_id");
-                        if (resultInt != 0)
-                        {
-                            Utilities.AgentLog($"Full backup {recoveryId} failed, {resultInt}.");
-                        }
+                        IBackupService backupService = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                        backupService.ExecuteFullBackup();
                     }
                 }
             }
@@ -172,16 +153,8 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        IBackupRepository backupRepository = scope.ServiceProvider.GetRequiredService<IBackupRepository>();
-                        DynamicParameters parameters = new DynamicParameters();
-                        parameters.Add("db_name", Constant.Constant.DB_NAME);
-                        backupRepository.ExecuteNonQuery("dbo", Constant.Constant.DIFFERENTIAL_BACKUP, ref parameters);
-                        int resultInt = parameters.Get<int>("@pRet");
-                        int recoveryId = parameters.Get<int>("@pRecovery_id");
-                        if (resultInt != 0)
-                        {
-                            Utilities.AgentLog($"Differential backup {recoveryId} failed, {resultInt}.");
-                        }
+                        IBackupService backupService = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                        backupService.ExecuteDifferentialBackup();
                     }
                 }
             }
@@ -202,16 +175,8 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        IBackupRepository backupRepository = scope.ServiceProvider.GetRequiredService<IBackupRepository>();
-                        DynamicParameters parameters = new DynamicParameters();
-                        parameters.Add("db_name", Constant.Constant.DB_NAME);
-                        backupRepository.ExecuteNonQuery("dbo", Constant.Constant.LOG_BACKUP, ref parameters);
-                        int resultInt = parameters.Get<int>("@pRet");
-                        int recoveryId = parameters.Get<int>("@pRecovery_id");
-                        if (resultInt != 0)
-                        {
-                            Utilities.AgentLog($"Log backup {recoveryId} failed, {resultInt}.");
-                        }
+                        IBackupService backupService = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                        backupService.ExecuteLogBackup();
                     }
                 }
             }
@@ -232,14 +197,8 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        ICommonRepository commonRepository = scope.ServiceProvider.GetRequiredService<ICommonRepository>();
-                        DynamicParameters parameters = new DynamicParameters();
-                        commonRepository.ExecuteNonQuery("dbo", Constant.Constant.CHANGE_DATA_CAPTURE, ref parameters);
-                        int resultInt = parameters.Get<int>("@pRet");
-                        if (resultInt != 0)
-                        {
-                            Utilities.AgentLog($"CDC Scan failed, {resultInt}.");
-                        }
+                        ICDCService cdcService = scope.ServiceProvider.GetRequiredService<ICDCService>();
+                        cdcService.ExecuteCDCScan();
                     }
                 }
             }

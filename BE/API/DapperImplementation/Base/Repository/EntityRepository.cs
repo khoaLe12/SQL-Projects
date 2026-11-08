@@ -1,130 +1,54 @@
-﻿using API.Models.BaseModel;
+﻿using API.DapperImplementation.Common;
+using API.Models.BaseModel;
 using API.Models.SysEntities;
+using API.Utilities;
 using Dapper;
 using Newtonsoft.Json.Linq;
 using System.Reflection;
 
 namespace API.DapperImplementation.Base.Repository;
 
-public interface IEntityRepository<T, TKeys> : IBaseRepository where T : BaseEntity where TKeys : EntityKey
+public interface IEntityRepository: IBaseRepository
 {
-    IEnumerable<T> QueryEntities(string sc_name, string sp_name, ref DynamicParameters parameters);
-    IEnumerable<dynamic> ExecuteGet(string sc_name, string sp_name, ref DynamicParameters parameters);
-    int ExecuteInsert(string sc_name, string sp_name, ref DynamicParameters parameters);
-    int ExecuteUpdate(string sc_name, string sp_name, TKeys keys, ref DynamicParameters parameters);
-    int ExecuteDelete(string sc_name, string sp_name, DynamicParameters parameters);
-
-    IEnumerable<T> QueryEntities(string sc_name, string sp_name, JObject search);
+    IEnumerable<T> QueryEntities<T>(string sc_name, string sp_name, JObject search) where T : BaseEntity;
     IEnumerable<dynamic> ExecuteGet(string sc_name, string sp_name, JObject search);
     int ExecuteInsert(string sc_name, string sp_name, JObject data);
-    int ExecuteUpdate(string sc_name, string sp_name, TKeys keys, JObject data);
-    int ExecuteDelete(string sc_name, string sp_name, TKeys keys);
+    int ExecuteUpdate<TKey>(string sc_name, string sp_name, TKey keys, JObject data) where TKey : EntityKey;
+    int ExecuteDelete<TKey>(string sc_name, string sp_name, TKey keys) where TKey : EntityKey;
 }
 
-public class EntityRepository<T, TKeys> : BaseRepository, IEntityRepository<T, TKeys> where T : BaseEntity where TKeys : EntityKey
+internal abstract class EntityRepository : BaseRepository, IEntityRepository
 {
-    public EntityRepository(AdventureWorks2025Connection connection) : base(connection) { }
+    protected readonly IParameterBuilder _parameterBuilder;
 
-
-    public virtual IEnumerable<T> QueryEntities(string sc_name, string sp_name, ref DynamicParameters parameters)
+    public EntityRepository(
+        AdventureWorks2025Connection connection, 
+        IParameterBuilder parameterBuilder) : base(connection) 
     {
-        var result = ExecuteQuery<T>(sc_name, sp_name, ref parameters);
-        return result;
-    }
-
-    public virtual IEnumerable<dynamic> ExecuteGet(string sc_name, string sp_name, ref DynamicParameters parameters)
-    {
-        var result = ExecuteQuery(sc_name, sp_name, ref parameters);
-        return result;
-    }
-
-    public virtual int ExecuteInsert(string sc_name, string sp_name, ref DynamicParameters parameters)
-    {
-        ExecuteNonQuery(sc_name, sp_name, ref parameters);
-        return parameters.Get<int>("@pRet");
-    }
-
-    public virtual int ExecuteUpdate(string sc_name, string sp_name, TKeys keys, ref DynamicParameters parameters)
-    {
-        keys.AttachKeys(ref parameters);
-        ExecuteNonQuery(sc_name, sp_name, ref parameters);
-        return parameters.Get<int>("@pRet");
-    }
-
-    public virtual int ExecuteDelete(string sc_name, string sp_name, DynamicParameters parameters)
-    {
-        ExecuteNonQuery(sc_name, sp_name, ref parameters);
-        return parameters.Get<int>("@pRet");
+        _parameterBuilder = parameterBuilder;
     }
 
 
 
-    public virtual IEnumerable<T> QueryEntities(string sc_name, string sp_name, JObject search)
+    public virtual IEnumerable<T> QueryEntities<T>(string sc_name, string sp_name, JObject search) where T : BaseEntity
     {
-        DynamicParameters parameters = new DynamicParameters();
-        foreach (JProperty property in search.Properties())
-        {
-            if (property.Value.Type == JTokenType.None || property.Value.Type == JTokenType.Null) continue;
-            object? value = null;
-            switch (property.Value.Type)
-            {
-                case JTokenType.Date:
-                    value = property.Value.Value<DateTime>();
-                    break;
-                default:
-                    value = property.Value.Value<string>();
-                    break;
-            }
-            parameters.Add(property.Name, value);
-        }
-
-        var result = ExecuteQuery<T>(sc_name, sp_name, ref parameters);
+        DynamicParameters parameters = _parameterBuilder.Build(search);
+        var result = this.QueryEntities<T>(sc_name, sp_name, ref parameters);
         return result;
     }
 
     public virtual IEnumerable<dynamic> ExecuteGet(string sc_name, string sp_name, JObject search)
     {
-        DynamicParameters parameters = new DynamicParameters();
-        foreach (JProperty property in search.Properties())
-        {
-            if (property.Value.Type == JTokenType.None || property.Value.Type == JTokenType.Null) continue;
-            object? value = null;
-            switch (property.Value.Type)
-            {
-                case JTokenType.Date:
-                    value = property.Value.Value<DateTime>();
-                    break;
-                default:
-                    value = property.Value.Value<string>();
-                    break;
-            }
-            parameters.Add(property.Name, value);
-        }
-
-        var result = ExecuteQuery(sc_name, sp_name, ref parameters);
+        DynamicParameters parameters = _parameterBuilder.Build(search);
+        var result = this.ExecuteGet(sc_name, sp_name, ref parameters);
         return result;
     }
 
     public virtual int ExecuteInsert(string sc_name, string sp_name, JObject data)
     {
-        DynamicParameters parameters = new DynamicParameters();
-        foreach (JProperty property in data.Properties())
-        {
-            if (property.Value.Type == JTokenType.None || property.Value.Type == JTokenType.Null) continue;
-            object? value = null;
-            switch (property.Value.Type)
-            {
-                case JTokenType.Date:
-                    value = property.Value.Value<DateTime>();
-                    break;
-                default:
-                    value = property.Value.Value<string>();
-                    break;
-            }
-            parameters.Add(property.Name, value);
-        }
+        DynamicParameters parameters = _parameterBuilder.Build(data);
 
-        dynamic? result = ExecuteQuerySingle(sc_name, sp_name, ref parameters);
+        dynamic? result = base.ExecuteQuerySingle(sc_name, sp_name, ref parameters);
         if (result is not null)
         {
             IDictionary<string, object> resultMap = (IDictionary<string, object>)result;
@@ -137,56 +61,55 @@ public class EntityRepository<T, TKeys> : BaseRepository, IEntityRepository<T, T
         return parameters.Get<int>("@pRet");
     }
 
-    public virtual int ExecuteUpdate(string sc_name, string sp_name, TKeys keys, JObject data)
+    public virtual int ExecuteUpdate<TKey>(string sc_name, string sp_name, TKey keys, JObject data) where TKey : EntityKey
+    {
+        DynamicParameters parameters = _parameterBuilder.Build(data);
+        int resultInt = this.ExecuteUpdate(sc_name, sp_name, null, ref parameters);
+        return resultInt;
+    }
+
+    public virtual int ExecuteDelete<TKey>(string sc_name, string sp_name, TKey keys) where TKey : EntityKey
     {
         DynamicParameters parameters = new DynamicParameters();
         keys.AttachKeys(ref parameters);
-        foreach (JProperty property in data.Properties())
+
+        int resultInt = ExecuteDelete(sc_name, sp_name, ref parameters);
+        return parameters.Get<int>("@pRet");
+    }
+
+
+
+    protected IEnumerable<T> QueryEntities<T>(string sc_name, string sp_name, ref DynamicParameters parameters) where T : BaseEntity
+    {
+        var result = base.ExecuteQuery<T>(sc_name, sp_name, ref parameters);
+        return result;
+    }
+
+    protected IEnumerable<dynamic> ExecuteGet(string sc_name, string sp_name, ref DynamicParameters parameters)
+    {
+        var result = base.ExecuteQuery(sc_name, sp_name, ref parameters);
+        return result;
+    }
+
+    protected int ExecuteInsert(string sc_name, string sp_name, ref DynamicParameters parameters)
+    {
+        base.ExecuteNonQuery(sc_name, sp_name, ref parameters);
+        return parameters.Get<int>("@pRet");
+    }
+
+    protected int ExecuteUpdate(string sc_name, string sp_name, EntityKey? keys, ref DynamicParameters parameters)
+    {
+        if (keys is not null)
         {
-            if (property.Value.Type == JTokenType.None || property.Value.Type == JTokenType.Null) continue;
-            object? value = null;
-            switch (property.Value.Type)
-            {
-                case JTokenType.Date:
-                    value = property.Value.Value<DateTime>();
-                    break;
-                default:
-                    value = property.Value.Value<string>();
-                    break;
-            }
-            parameters.Add(property.Name, value);
+            keys.AttachKeys(ref parameters);
         }
-
-        ExecuteNonQuery(sc_name, sp_name, ref parameters);
+        base.ExecuteNonQuery(sc_name, sp_name, ref parameters);
         return parameters.Get<int>("@pRet");
     }
 
-    public virtual int ExecuteDelete(string sc_name, string sp_name, TKeys keys)
+    protected int ExecuteDelete(string sc_name, string sp_name, ref DynamicParameters parameters)
     {
-        DynamicParameters parameters = new DynamicParameters();
-        keys.AttachKeys(ref parameters);
-
-        ExecuteNonQuery(sc_name, sp_name, ref parameters);
+        base.ExecuteNonQuery(sc_name, sp_name, ref parameters);
         return parameters.Get<int>("@pRet");
-    }
-}
-
-public class EntityRepoException : Exception
-{
-    public int _errorCode { get; }
-
-    public EntityRepoException(int errorCode) : base()
-    {
-        _errorCode = errorCode;
-    }
-
-    public EntityRepoException(string? s, int errorCode) : base(s)
-    {
-        _errorCode = errorCode;
-    }
-
-    public EntityRepoException(string? message, Exception? innerException, int errorCode) : base(message, innerException)
-    {
-        _errorCode = errorCode;
     }
 }

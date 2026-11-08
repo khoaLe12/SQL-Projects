@@ -1,7 +1,7 @@
 ﻿using API.Common;
 using System.ComponentModel.DataAnnotations;
 
-namespace API.ExceptionHandling;
+namespace API.ExceptionsHandler;
 
 public interface IExceptionHandler
 {

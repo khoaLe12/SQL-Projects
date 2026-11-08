@@ -1,24 +1,25 @@
-﻿using API.DapperImplementation.Base;
-using API.DapperImplementation.Base.Repository;
+﻿using API.DapperImplementation.Base.Repository;
+using API.DapperImplementation.Common;
 using API.Models.BaseModel;
 using API.Models.Entities;
+using API.Utilities;
 
 namespace API.DapperImplementation.Repositories;
 
-public class BusinessEntityAddressKey : EntityKey
+internal class BusinessEntityAddressKey : EntityKey
 {
     public int BusinessEntityID { get; set; }
     public int AddressID { get; set; }
     public int AddressTypeID { get; set; }
 }
 
-public partial interface IBusinessEntityAddressRepository : IEntityRepository<BusinessEntityAddress, BusinessEntityAddressKey>
+internal partial interface IBusinessEntityAddressRepository : IEntityRepository
 {
 }
 
-public partial class BusinessEntityAddressRepository : EntityRepository<BusinessEntityAddress, BusinessEntityAddressKey>, IBusinessEntityAddressRepository
+internal partial class BusinessEntityAddressRepository : EntityRepository, IBusinessEntityAddressRepository
 {
-    public BusinessEntityAddressRepository(AdventureWorks2025Connection connection) : base(connection)
+    public BusinessEntityAddressRepository(AdventureWorks2025Connection connection, IParameterBuilder parameterBuilder) : base(connection, parameterBuilder)
     {
     }
 }

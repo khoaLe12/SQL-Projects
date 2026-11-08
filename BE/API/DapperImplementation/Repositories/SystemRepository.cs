@@ -1,14 +1,19 @@
-﻿using API.Models.SysEntities;
+﻿using API.Common;
+using API.DapperImplementation.Base.Repository;
+using API.DapperImplementation.Common;
+using API.Models.SysEntities;
 using Dapper;
 
-namespace API.DapperImplementation.Base.Repository;
+namespace API.DapperImplementation.Repositories;
 
-public interface ISystemRepository : IBaseRepository
+internal interface ISystemRepository : ICommonRepository
 {
     SysDictionary? GetDictionaryInformation(string code_name, string schema_name, string table_name);
     sysDAOInfo? GetDAOInformation(string code_name);
+    dynamic? GetSystemConfigurations(); 
 }
-public class SystemRepository : BaseRepository, ISystemRepository
+
+internal class SystemRepository : CommonRepository, ISystemRepository
 {
     public SystemRepository(AdventureWorks2025Connection connection) : base(connection) { }
 
@@ -32,5 +37,11 @@ public class SystemRepository : BaseRepository, ISystemRepository
         parameters.Add("code_name", code_name);
         var result = QuerySingleSystemTable<sysDAOInfo>(sp_name, parameters);
         return result;
+    }
+
+    public dynamic? GetSystemConfigurations()
+    {
+        DynamicParameters parameters = new DynamicParameters();
+        return ExecuteQuerySingle("dbo", Constant.SYSTEM_CONFIGURATION_GET, ref parameters);
     }
 }

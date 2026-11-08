@@ -2,7 +2,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace API.Common;
+namespace API.Utilities;
 
 public static class Utilities
 {
@@ -17,7 +17,7 @@ public static class Utilities
     {
         string filename = DateTime.Now.ToString("yyyy-MM-dd") + ".txt";
         string contentRoot = Environment.CurrentDirectory;
-        string logFile = Path.Combine(contentRoot, "Logs\\", filename);
+        string logFile = Path.Combine(contentRoot, "Logs\\APILogs\\", filename);
         if (!File.Exists(logFile))
         {
             using (Stream s = File.Create(logFile))
@@ -41,7 +41,7 @@ public static class Utilities
     {
         string filename = DateTime.Now.ToString("yyyy-MM-dd") + ".txt";
         string contentRoot = Environment.CurrentDirectory;
-        string logFile = Path.Combine(contentRoot, "AgentLog\\", filename);
+        string logFile = Path.Combine(contentRoot, "Logs\\AgentLogs\\", filename);
         if (!File.Exists(logFile))
         {
             using (Stream s = File.Create(logFile))

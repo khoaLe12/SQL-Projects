@@ -1,7 +1,7 @@
 ﻿using API.Common;
 using API.DapperImplementation.Base;
 using API.DapperImplementation.Services;
-using API.Services;
+using API.Utilities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Newtonsoft.Json.Linq;
@@ -34,7 +34,7 @@ public class AddressController : ControllerBase
         try
         {
             JObject jObject = JObject.FromObject(obj ?? new object());
-            ApiResult apiResult = _addressService.ExecuteGet(jObject);
+            ApiResult apiResult = _addressService.Get(jObject);
             return _responseBuilder.ToJsonResult(apiResult);
         }
         catch (Exception ex)
@@ -50,7 +50,7 @@ public class AddressController : ControllerBase
         try
         {
             JObject jObject = JObject.FromObject(obj);
-            ApiResult apiResult = _addressService.ExecuteInsert(jObject);
+            ApiResult apiResult = _addressService.Insert(jObject);
             return _responseBuilder.ToJsonResult(apiResult);
         }
         catch (Exception ex)

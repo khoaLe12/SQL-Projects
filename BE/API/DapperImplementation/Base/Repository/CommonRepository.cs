@@ -1,16 +1,17 @@
-﻿using Dapper;
+﻿using API.DapperImplementation.Common;
+using Dapper;
 
 namespace API.DapperImplementation.Base.Repository;
 
-public interface ICommonRepository : IBaseRepository
+internal interface ICommonRepository : IBaseRepository
 {
-    dynamic? ExecuteQuerySingle(string scName, string spName, ref DynamicParameters dynamicParameters);
-    void ExecuteNonQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
+    new dynamic? ExecuteQuerySingle(string scName, string spName, ref DynamicParameters dynamicParameters);
+    new void ExecuteNonQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
 }
 
-public class CommonRepository : BaseRepository, ICommonRepository
+internal abstract class CommonRepository : BaseRepository, ICommonRepository
 {
-    public CommonRepository(AdventureWorks2025Connection connection) : base(connection)
+    public CommonRepository(IConnection connection) : base(connection)
     {
     }
 

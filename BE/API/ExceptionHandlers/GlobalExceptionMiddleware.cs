@@ -2,9 +2,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using API.Common;
 using System.Net;
-using API.ExceptionHandling;
 
-namespace API;
+namespace API.ExceptionsHandler;
 
 public class GlobalExceptionMiddleware
 {
@@ -25,7 +24,7 @@ public class GlobalExceptionMiddleware
         }
         catch (Exception ex)
         {
-            Common.Utilities.Log(ex);
+            Utilities.Utilities.Log(ex);
             await HandleExceptionAsync(httpContext, ex);
         }
     }

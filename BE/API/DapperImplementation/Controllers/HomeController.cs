@@ -1,11 +1,12 @@
 ﻿using API.Common;
-using API.DapperImplementation.Base;
+using API.DapperImplementation.Base.Controller;
 using API.DapperImplementation.Services;
+using API.Utilities;
 using Microsoft.AspNetCore.Mvc;
 
-namespace API;
+namespace API.DapperImplementation.Controllers;
 
-[Route("api/[controller]")]
+[Route("api/dapper/[controller]")]
 [ApiController]
 public class HomeController : BaseController
 {

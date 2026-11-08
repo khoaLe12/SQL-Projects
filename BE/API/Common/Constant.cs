@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace API.Constant;
+namespace API.Common;
 
 public static class Constant
 {

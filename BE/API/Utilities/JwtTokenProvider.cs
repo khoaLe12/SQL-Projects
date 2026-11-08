@@ -1,10 +1,11 @@
-﻿using API.DapperImplementation.Base;
+﻿using API.Common;
+using API.DapperImplementation.Base.Controller;
 using API.Models.SysEntities;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
-namespace API.Common;
+namespace API.Utilities;
 
 public interface IJwtTokenProvider
 {

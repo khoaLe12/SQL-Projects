@@ -1,13 +1,20 @@
 using Dapper;
 using Newtonsoft.Json.Linq;
 
-namespace API.Services;
+namespace API.Utilities;
+
+
+public interface IParameterBuilder
+{
+    DynamicParameters Build(JObject jsonObject);
+
+    List<DynamicParameters> BuildArray(JArray jsonArray);
+
+    void AddReturnParameter(DynamicParameters parameters, string parameterName = "@pRet");
+}
 
 public class ParameterBuilder : IParameterBuilder
 {
-    /// <summary>
-    /// Converts JObject properties to DynamicParameters for Dapper.
-    /// </summary>
     public DynamicParameters Build(JObject jsonObject)
     {
         if (jsonObject == null)
@@ -26,9 +33,6 @@ public class ParameterBuilder : IParameterBuilder
         return parameters;
     }
 
-    /// <summary>
-    /// Converts an array of JObjects to a list of DynamicParameters.
-    /// </summary>
     public List<DynamicParameters> BuildArray(JArray jsonArray)
     {
         if (jsonArray == null || jsonArray.Count == 0)
@@ -49,9 +53,6 @@ public class ParameterBuilder : IParameterBuilder
         return parametersList;
     }
 
-    /// <summary>
-    /// Adds a return parameter to track stored procedure execution status.
-    /// </summary>
     public void AddReturnParameter(DynamicParameters parameters, string parameterName = "@pRet")
     {
         if (parameters == null)
@@ -62,9 +63,6 @@ public class ParameterBuilder : IParameterBuilder
         parameters.Add(parameterName, dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
     }
 
-    /// <summary>
-    /// Converts JToken values to appropriate C# types.
-    /// </summary>
     private static object? ConvertValue(JProperty property)
     {
         return property.Type switch

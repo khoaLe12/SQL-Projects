@@ -1,12 +1,22 @@
 using API.Common;
 using API.DapperImplementation.Base;
 using API.DapperImplementation.Base.Repository;
+using API.DapperImplementation.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text.Json;
 
-namespace API.Services;
+namespace API.Utilities;
+
+public interface IResponseBuilder
+{
+    IActionResult ToJsonResult(ApiResult apiResult);
+
+    IActionResult BuildFailureResponse(string statusCode, string message);
+
+    IActionResult HandleException(Exception ex);
+}
 
 public class ResponseBuilder : IResponseBuilder
 {
@@ -35,10 +45,16 @@ public class ResponseBuilder : IResponseBuilder
             string message = ResultCode.GetRepositoryErrorMessage(statusCode);
             return BuildFailureResponse(statusCode, message);
         }
-        else if (ex is BaseADOServiceException serviceException)
+        else if (ex is EntityServiceException serviceException)
         {
             string statusCode = ResultCode.GetServiceErrorCode(serviceException._errorCode);
             string message = ResultCode.GetServiceErrorMessage(statusCode);
+            return BuildFailureResponse(statusCode, message);
+        }
+        else if (ex is AdventureWorks2025ConnectionException connectionException)
+        {
+            string statusCode = ResultCode.GetConnectionErrorCode(connectionException._errorCode);
+            string message = ResultCode.GetConnectionErrorMessage(statusCode);
             return BuildFailureResponse(statusCode, message);
         }
         else

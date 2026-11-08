@@ -7,9 +7,9 @@ using System;
 using static Dapper.SqlMapper;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
 
-namespace API.DapperImplementation.Base;
+namespace API.DapperImplementation.Common;
 
-public interface IUnitOfWork<T> where T : IBaseRepository
+internal interface IUnitOfWork<T> where T : IBaseRepository
 {
     public TRepo? Repository<TRepo>() where TRepo : T;
     public void BeginTrans();
@@ -18,7 +18,7 @@ public interface IUnitOfWork<T> where T : IBaseRepository
     void Dispose();
 }
 
-public sealed class UnitOfWork<T> : IUnitOfWork<T> where T : IBaseRepository
+internal sealed class UnitOfWork<T> : IUnitOfWork<T> where T : IBaseRepository
 {
     private static readonly object UnitOfWorkLock = new object();
 
@@ -56,7 +56,7 @@ public sealed class UnitOfWork<T> : IUnitOfWork<T> where T : IBaseRepository
         }
         catch (Exception ex)
         {
-            Common.Utilities.Log(ex);
+            Utilities.Utilities.Log(ex);
             throw;
         }
     }

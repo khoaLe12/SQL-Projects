@@ -1,5 +1,5 @@
-﻿using API.DapperImplementation.Base;
-using API.DapperImplementation.Base.Repository;
+﻿using API.DapperImplementation.Base.Repository;
+using API.DapperImplementation.Common;
 using API.Models.SysEntities;
 using Dapper;
 using Newtonsoft.Json;
@@ -9,13 +9,13 @@ using System.Text.Json;
 
 namespace API.DapperImplementation.Repositories;
 
-public interface IHomeRepository : IBaseRepository
+internal interface IHomeRepository : ICommonRepository
 {
     bool Register(string id, string username, string password);
     (sysUserInfo?, List<sysUserPrivilege>) Login(string username, string password);
 }
 
-public class HomeRepository : BaseRepository, IHomeRepository
+internal class HomeRepository : CommonRepository, IHomeRepository
 {
 
     public HomeRepository(AdventureWorks2025Connection connection) : base(connection)

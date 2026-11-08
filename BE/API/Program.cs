@@ -1,7 +1,8 @@
-﻿using API;
-using API.Common;
+﻿using API.Common;
 using API.DependencyInjection;
+using API.ExceptionsHandler;
 using API.SQLAgent;
+using API.Utilities;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Newtonsoft.Json.Serialization;
@@ -35,15 +36,7 @@ builder.Services.AddControllers(options => { })
     {
         options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
         //options.SerializerSettings.ContractResolver = new CamelCasePropertyNamesContractResolver();
-        options.SerializerSettings.ContractResolver =
-            new Newtonsoft.Json.Serialization.DefaultContractResolver
-            {
-                NamingStrategy = new Newtonsoft.Json.Serialization.SnakeCaseNamingStrategy
-                {
-                    ProcessDictionaryKeys = true,
-                    OverrideSpecifiedNames = true
-                }
-            };
+        options.SerializerSettings.ContractResolver = JsonUtils.SNAKECASE_CONTRACT_RESOLVER;
     });
 
 builder.Services.AddEndpointsApiExplorer();

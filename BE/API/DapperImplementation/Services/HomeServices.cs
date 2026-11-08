@@ -1,6 +1,7 @@
 ﻿using API.Common;
 using API.DapperImplementation.Repositories;
 using API.Models.SysEntities;
+using API.Utilities;
 using Newtonsoft.Json.Linq;
 
 namespace API.DapperImplementation.Services;
@@ -12,7 +13,7 @@ public interface IHomeServices
     void Logout(object data);
 }
 
-public class HomeServices : IHomeServices
+internal class HomeServices : IHomeServices
 {
     private readonly IHomeRepository _homeRepository;
     private readonly IJwtTokenProvider _jwtTokenProvider;
@@ -58,7 +59,7 @@ public class HomeServices : IHomeServices
         }
 
         string id = Guid.NewGuid().ToString();
-        var result = _homeRepository.Register(id, username, Utilities.HashPassword(password));
+        var result = _homeRepository.Register(id, username, Utilities.Utilities.HashPassword(password));
 
         if (!result)
         {
@@ -91,7 +92,7 @@ public class HomeServices : IHomeServices
             return apiResult;
         }
 
-        (sysUserInfo? sysUserInfo, List<sysUserPrivilege> sysUserPrivileges) = _homeRepository.Login(usernameToken.Value<string>()!, Utilities.HashPassword(passwordToken.Value<string>()!));
+        (sysUserInfo? sysUserInfo, List<sysUserPrivilege> sysUserPrivileges) = _homeRepository.Login(usernameToken.Value<string>()!, Utilities.Utilities.HashPassword(passwordToken.Value<string>()!));
 
         if (sysUserInfo is null)
         {

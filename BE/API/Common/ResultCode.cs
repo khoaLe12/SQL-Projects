@@ -43,6 +43,13 @@ public static class ResultCode
             { "30547", "Reference constraint violation" }
         };
 
+    private static readonly Dictionary<string, string> ConnectionErrorMapping =
+        new Dictionary<string, string>
+        {
+            { "40000", "Unkonw error at connection" },
+            { "40001", "Error at service wrapper" }
+        };
+
     private static readonly Dictionary<string, string> RepositoryErrorMapping = 
         new Dictionary<string, string>
         {
@@ -73,7 +80,6 @@ public static class ResultCode
         };
 
 
-
     public static string GetInsertResultCode(int returnCode)
     {
         return (10000 + returnCode).ToString("D5");
@@ -86,6 +92,10 @@ public static class ResultCode
     {
         return (30000 + returnCode).ToString("D5");
     }
+    public static string GetConnectionErrorCode(int returnCode)
+    {
+        return (40000 + returnCode).ToString("D5");
+    }
     public static string GetRepositoryErrorCode(int returnCode)
     {
         return (50000 + returnCode).ToString("D5");
@@ -94,7 +104,6 @@ public static class ResultCode
     {
         return (60000 + returnCode).ToString("D5");
     }
-
 
 
     public static string GetInsertMessage(string resultCode)
@@ -108,6 +117,10 @@ public static class ResultCode
     public static string GetDeleteMessage(string resultCode)
     {
         return DeleteMessageMapping.GetValueOrDefault(resultCode, "Delete operation failed");
+    }
+    public static string GetConnectionErrorMessage(string resultCode)
+    {
+        return ConnectionErrorMapping.GetValueOrDefault(resultCode, "Connect operation failed");
     }
     public static string GetRepositoryErrorMessage(string resultCode)
     {

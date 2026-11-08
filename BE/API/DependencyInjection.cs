@@ -1,6 +1,6 @@
 ﻿using API.Common;
-using API.ExceptionHandling;
-using API.Services;
+using API.ExceptionsHandler;
+using API.Utilities;
 
 namespace API.DependencyInjection;
 
@@ -8,6 +8,7 @@ public static partial class DependencyInjection
 {
     public static void AddCoreDependencies(this IServiceCollection services)
     {
+        services.AddSingleton<Configurations>();
         services.AddSingleton<IKeyManager, KeyManager>();
         services.AddScoped<IJwtTokenProvider, JwtTokenProvider>();
 
