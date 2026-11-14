@@ -23,7 +23,7 @@
 --		- Best when outer input is small (<10 rows) and inner input is indexed on join columns.
 --		- Variants:
 --			* Index Nested Loops → uses existing index.
---			* Temporary Index Nested Loops → builds index as part of query plan.
+--			* Temporary Index Nested Loops/Optimized Nested Loops → builds index as part of query plan.
 --	+ Merge Join:
 --		- Requires both inputs sorted on join columns.
 --		- Very efficient for large, similarly sized, sorted inputs.
@@ -36,7 +36,7 @@
 --		- If memory insufficient:
 --			* Partition phase: both inputs are hashed and split into partition files.
 --			* Build/probe phase: each partition pair is processed separately.
---			* Reduces onr large join into multiple smaller joins.
+--			* Reduces one large join into multiple smaller joins.
 --	+ Adaptive Join (SQL Server 2017+):
 --		- Operator can switch between Nested Loops and Hash Joins during execution.
 --		- Decision based on row count threshold:

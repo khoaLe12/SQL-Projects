@@ -12,7 +12,7 @@ public interface IBaseRepository
 {
     void ExecuteNonQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
     dynamic ExecuteScalar(string scName, string spName, ref DynamicParameters dynamicParameters);
-    IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
+    IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters, bool log = false);
     IEnumerable<T> ExecuteQuery<T>(string scName, string spName, ref DynamicParameters dynamicParameters) where T : BaseEntity;
     dynamic? ExecuteQuerySingle(string scName, string spName, ref DynamicParameters dynamicParameters);
     List<List<dynamic>> ExecuteMultiQuery(string scName, string spName, ref DynamicParameters dynamicParameters);
@@ -56,10 +56,10 @@ internal abstract class BaseRepository : IBaseRepository
         return result;
     }
 
-    public IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters)
+    public IEnumerable<dynamic> ExecuteQuery(string scName, string spName, ref DynamicParameters dynamicParameters, bool log = true)
     {
         dynamicParameters = getParamForProc(scName, spName, dynamicParameters);
-        var result = _connection.ExecuteQuery(scName, spName, dynamicParameters, true);
+        var result = _connection.ExecuteQuery(scName, spName, dynamicParameters, log);
         return result;
     }
 

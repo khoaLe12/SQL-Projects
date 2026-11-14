@@ -1,4 +1,28 @@
 
+-- Note: this is a quick draft to capture all the ideas
+
+
+-- QUERY OPTIMIZATIONS
+-- 1. Create a query that its I/O can last longer than 15s (this is logged as error 833).
+-- 2. Check log file to find if there is 833 error.
+-- 3. query disk I/O statistics from sys.dm_os_wait_stats to check if average wait time > 10-15ms, this could possibly be indication of consistently heavy I/O; check max wait time > 15ms (threshold based on need), this means there is a long I/O request, require further investigation (log long request, monitor system).
+-- 4. Find heavy query:
+--   + query sys.dm_exec_requests to find heavy I/O request (number of data pages read/write).
+--   + implement a custom statistics log to track each query/session, using sys.dm_exec_sessions join with sys.dm_exec_session_wait_stats
+--   + use query store
+--   + implement XEvent
+--   => check how much throughput does it use, and optimize it.
+-- 5. Data compression improve I/O but increases CPU usage.
+
+-- DIAGNOSING DISK SUBSYSTEM
+-- 1. Perfmon: check whether if disk transfer times > 15ms, maximum throughput of I/O -> could be disk misconfiguration, firmware problems, ...
+-- 2. Disk performace: to check maximum throughput of SQL Server, its latency (identify if SQL Server configuration limits throughput)
+
+
+
+
+
+-- Clear os wait statistics
 DBCC SQLPERF ('sys.dm_os_wait_stats', CLEAR);
 GO
 
@@ -8,13 +32,11 @@ GO
 1. Run this query on SQL Stress with 10 iterations and 100 threads to simulate disk I/O latch
 -- SQLStrees Query --
 CHECKPOINT; 		-- writes all dirty pages to disk and cleans the buffers
-DBCC DROPCLEANBUFFERS;	-- remove all from buffer pool
-DBCC FREEPROCCACHE;	--
+DBCC DROPCLEANBUFFERS;	-- remove all data from buffer pool
+DBCC FREEPROCCACHE;	-- remove cache execution plans
 
 SELECT *
 FROM Sales.SalesOrderDetail sod
-CROSS JOIN Production.TransactionHistory th
-WHERE th.TransactionType <> 'W'
 OPTION (MAXDOP 1);
 -- SQLStrees Query --
 
@@ -76,7 +98,7 @@ ORDER BY AvgLatency DESC
 
 5. Identify if SQL Server error logs encounter Error 833
 -- PowerShell --
-Get-ChildItem -Path "C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL*" -Recurse -Include Errorlog | Select-String "occurrence(s) of I/O requests taking longer than 15 seconds"
+Get-ChildItem -Path "C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL*" -Recurse -Include Errorlog | Select-String "I/O requests taking longer than"
 -- PowerShell --
 
 

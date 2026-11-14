@@ -161,8 +161,98 @@ ORDER BY AvgLatency DESC
 
 
 
+
+
 -- Find which volumes host the database files
 SELECT
     DISTINCT LEFT(volume_mount_point, 32) AS volume_mount_point
 FROM sys.master_files f
 CROSS APPLY sys.dm_os_volume_stats(f.database_id, f.file_id) vs
+
+
+
+
+-- Find queries with heavy I/O (analyze each statement)
+SELECT
+    -- query informations
+    SCHEMA_NAME(p.schema_id) AS [Schema name],
+    p.name AS [Procedure name],
+    deqs.sql_handle,
+    deqs.plan_handle,
+    deqs.execution_count,
+
+    SUBSTRING(
+        dest.text,
+        (deqs.statement_start_offset / 2) + 1,
+        (
+            CASE deqs.statement_end_offset
+                WHEN -1 THEN DATALENGTH(dest.text)
+                ELSE deqs.statement_end_offset
+            END - deqs.statement_start_offset
+        ) / 2 + 1
+    ) AS [Statement text],
+
+    -- Physical reads
+    deqs.total_physical_reads,
+    deqs.last_physical_reads,
+    deqs.max_physical_reads,
+    deqs.min_physical_reads,
+
+    -- Logical reads
+    deqs.total_logical_reads,
+    deqs.max_logical_reads,
+
+    -- Rows returned
+    deqs.total_rows,
+    deqs.last_rows,
+    deqs.min_rows,
+    deqs.max_rows,
+
+    -- Degree of parallelism
+    deqs.total_dop,
+    deqs.last_dop,
+    deqs.min_dop,
+    deqs.max_dop
+FROM sys.dm_exec_query_stats deqs
+CROSS APPLY sys.dm_exec_sql_text(deqs.sql_handle) AS dest
+FULL OUTER JOIN sys.procedures AS p ON p.object_id = dest.objectid
+WHERE dest.dbid = DB_ID()
+ORDER BY deqs.max_physical_reads DESC
+
+
+
+
+-- Find stored procedure with heavy I/O
+SELECT
+    OBJECT_SCHEMA_NAME(object_id, database_id) AS schema_name,
+    OBJECT_NAME(object_id, database_id) AS procedure_name,
+    execution_count,
+    total_logical_reads,
+    max_logical_reads,
+    total_physical_reads,
+    total_elapsed_time / 1000.0 AS total_elapsed_ms
+FROM sys.dm_exec_procedure_stats
+WHERE database_id = DB_ID()
+ORDER BY total_logical_reads DESC;
+
+
+SELECT
+    qs.last_execution_time,
+    qs.execution_count,
+    qs.total_logical_reads,
+    qs.total_physical_reads,
+    SUBSTRING(
+        st.text,
+        qs.statement_start_offset / 2 + 1,
+        (
+            CASE qs.statement_end_offset
+                WHEN -1 THEN DATALENGTH(st.text)
+                ELSE qs.statement_end_offset
+            END - qs.statement_start_offset
+        ) / 2 + 1
+    ) AS statement_text
+FROM sys.dm_exec_query_stats AS qs
+CROSS APPLY sys.dm_exec_sql_text(qs.sql_handle) AS st
+WHERE st.text LIKE N'%Sales.SalesOrderDetail%'
+  AND st.text NOT LIKE N'%sys.dm_exec_query_stats%'
+ORDER BY qs.last_execution_time DESC;

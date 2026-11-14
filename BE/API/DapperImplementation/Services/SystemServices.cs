@@ -7,18 +7,18 @@ using Newtonsoft.Json.Linq;
 
 namespace API.DapperImplementation.Services;
 
-internal interface ISystemService
+internal interface ISystemServices
 {
     SysDictionary? GetDictionaryInformation(string code_name, string schema_name, string table_name);
     sysDAOInfo? GetDAOInformation(string code_name);
     JObject? GetSystemConfigurations();
 }
 
-internal class SystemService : ISystemService
+internal class SystemServices : ISystemServices
 {
     private readonly IUnitOfWork<ICommonRepository> _unitOfwork;
 
-    public SystemService(IUnitOfWork<ICommonRepository> unitOfwork)
+    public SystemServices(IUnitOfWork<ICommonRepository> unitOfwork)
     {
         _unitOfwork = unitOfwork;
     }

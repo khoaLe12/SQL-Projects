@@ -7,16 +7,16 @@ using Newtonsoft.Json.Linq;
 
 namespace API.DapperImplementation.Services;
 
-internal interface ICDCService
+internal interface ICDCServices
 {
     void ExecuteCDCScan();
 }
 
-internal class CDCService : ICDCService
+internal class CDCServices : ICDCServices
 {
     private readonly IUnitOfWork<ICommonRepository> _unitOfWork;
 
-    public CDCService(IUnitOfWork<ICommonRepository> unitOfWork)
+    public CDCServices(IUnitOfWork<ICommonRepository> unitOfWork)
     {
         _unitOfWork = unitOfWork;
     }

@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 
 namespace API.DapperImplementation.Services;
 
-internal interface IBackupService
+internal interface IBackupServices
 {
     JObject? GetLastFullBackup();
     JObject? GetLastDifferentialBackup();
@@ -18,11 +18,11 @@ internal interface IBackupService
     void ExecuteLogBackup();
 }
 
-internal class BackupService : IBackupService
+internal class BackupServices : IBackupServices
 {
     private readonly IUnitOfWork<ICommonRepository> _unitOfWork;
 
-    public BackupService(IUnitOfWork<ICommonRepository> unitOfWork)
+    public BackupServices(IUnitOfWork<ICommonRepository> unitOfWork)
     {
         _unitOfWork = unitOfWork;
     }

@@ -24,16 +24,25 @@ public static class Utilities
             {
                 using (StreamWriter w = new StreamWriter(s, Encoding.UTF8))
                 {
-                    w.Write(ex.ToString());
+                    w.WriteLine("===============================================================================");
+                    w.WriteLine(DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss"));
+                    w.WriteLine(ex.ToString() + "\n");
                 }
             }
         }
         else
         {
-            File.AppendAllLines(logFile, new List<string> { 
-                "\n===============================================================================\n", 
-                ex.ToString() 
-            });
+            string text = File.ReadAllText(logFile);
+            using (Stream s = File.OpenWrite(logFile))
+            {
+                using (StreamWriter w = new StreamWriter(s, Encoding.UTF8))
+                {
+                    w.WriteLine("===============================================================================");
+                    w.WriteLine(DateTime.Now.ToString("dd-MM-yyyy HH:mm:ss"));
+                    w.WriteLine(ex.ToString() + "\n");
+                    w.WriteLine(text ?? "");
+                }
+            }
         }
     }
 

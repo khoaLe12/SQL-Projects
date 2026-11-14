@@ -29,7 +29,7 @@ public class SQLAgent : BackgroundService
 
         using (var scope = Services.CreateScope())
         {
-            ISystemService systemService = scope.ServiceProvider.GetRequiredService<ISystemService>();
+            ISystemServices systemService = scope.ServiceProvider.GetRequiredService<ISystemServices>();
             JObject? configuration = systemService.GetSystemConfigurations();
             if (configuration != null)
             {
@@ -131,7 +131,7 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        IBackupService backupService = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                        IBackupServices backupService = scope.ServiceProvider.GetRequiredService<IBackupServices>();
                         backupService.ExecuteFullBackup();
                     }
                 }
@@ -153,7 +153,7 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        IBackupService backupService = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                        IBackupServices backupService = scope.ServiceProvider.GetRequiredService<IBackupServices>();
                         backupService.ExecuteDifferentialBackup();
                     }
                 }
@@ -175,7 +175,7 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        IBackupService backupService = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                        IBackupServices backupService = scope.ServiceProvider.GetRequiredService<IBackupServices>();
                         backupService.ExecuteLogBackup();
                     }
                 }
@@ -197,7 +197,7 @@ public class SQLAgent : BackgroundService
                 {
                     using (var scope = Services.CreateScope())
                     {
-                        ICDCService cdcService = scope.ServiceProvider.GetRequiredService<ICDCService>();
+                        ICDCServices cdcService = scope.ServiceProvider.GetRequiredService<ICDCServices>();
                         cdcService.ExecuteCDCScan();
                     }
                 }

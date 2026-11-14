@@ -10,8 +10,8 @@ AS
 			ELSE 'IN'
 		END AS PARAMETER_MODE
 	FROM sys.procedures sp
-	LEFT JOIN sys.parameters p ON p.object_id = sp.object_id
-	LEFT JOIN sys.types t ON t.system_type_id = p.system_type_id AND t.user_type_id = p.user_type_id
+	INNER JOIN sys.parameters p ON p.object_id = sp.object_id
+	INNER JOIN sys.types t ON t.system_type_id = p.system_type_id AND t.user_type_id = p.user_type_id
 	WHERE sp.schema_id = SCHEMA_ID(@scName)
 		AND sp.name = @spName
 		AND sp.type = 'P'

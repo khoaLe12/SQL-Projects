@@ -29,15 +29,16 @@ public static partial class DependencyInjection
         services.AddScoped<IUnitOfWork<IEntityRepository>, UnitOfWork<IEntityRepository>>();
 
         services.AddScoped<IBackupRepository, BackupRepository>();
-        services.AddScoped<IBackupService, BackupService>();
+        services.AddScoped<IBackupServices, BackupServices>();
 
         services.AddScoped<ICDCRepository, CDCRepository>();
-        services.AddScoped<ICDCService, CDCService>();
+        services.AddScoped<ICDCServices, CDCServices>();
 
         services.AddScoped<ISystemRepository, SystemRepository>();
-        services.AddScoped<ISystemService, SystemService>();
+        services.AddScoped<ISystemServices, SystemServices>();
 
         services.AddScoped<IStatisticsRepository, StatisticsRepository>();
+        services.AddScoped<IStatisticsServices, StatisticsServices>();
 
         services.AddScoped<IHomeRepository, HomeRepository>();
         services.AddScoped<IHomeServices, HomeServices>();

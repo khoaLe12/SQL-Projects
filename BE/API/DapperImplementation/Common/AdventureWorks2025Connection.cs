@@ -242,7 +242,12 @@ internal sealed class AdventureWorks2025Connection : IConnection, IDisposable
             WaitType? c_wt = waits_before.FirstOrDefault(w => w.Wait_type == wt.Wait_type);
             if (c_wt != null)
             {
-                sbWaitType.Append($"{wt.Wait_type}:{(wt.Waiting_tasks_count - c_wt.Waiting_tasks_count).ToString()}:{(wt.Wait_time_ms - c_wt.Wait_time_ms).ToString()},");
+                int waiting_tasks_count = wt.Waiting_tasks_count - c_wt.Waiting_tasks_count;
+                int wait_time_ms = wt.Wait_time_ms - c_wt.Wait_time_ms;
+                if (waiting_tasks_count != 0 || wait_time_ms != 0)
+                {
+                    sbWaitType.Append($"{wt.Wait_type}:{waiting_tasks_count.ToString()}:{wait_time_ms.ToString()},");
+                }
             }
         }
 
