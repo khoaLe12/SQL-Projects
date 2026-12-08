@@ -73,6 +73,8 @@ SELECT
 	r.last_wait_type AS [last wait type],
 	r.wait_time AS [wait time],
 	r.wait_resource AS [wait resource],
+	-- read sql information of a request
+	'||||||||||||' AS [request sql information],
 	(
 		SELECT SUBSTRING(
 			dest.text,
@@ -84,12 +86,17 @@ SELECT
 		)
 		FOR XML PATH (''), TYPE
 	) AS [request sql text],
-	deqp.query_plan AS [request plan],
-	deqs.query_hash AS [query identifier],
-	deqs.query_plan_hash AS [plan identifier],
-	deqs.statement_sql_handle,
-
-	-- Blocking request infor
+	deqp.query_plan AS [request plan], -- plan of a sql batch, seperated by each sql text
+	-- statistics of a sql batch (may include many sql text)
+	'||||||||||||' AS [sql batch statistics],
+	(
+		SELECT 
+			JSON_QUERY(sql_statistics.[batch]) AS [sql batch],
+			JSON_QUERY(sql_statistics.[statements]) AS [sql statements]
+		FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+	) AS [sql_statistics],
+	-- Blocking request info
+	'||||||||||||' AS [blocking request information],
 	br.session_id AS [blocking session],
 	br.request_id AS [blocking request],
 	br.status AS [blocking request status],
@@ -106,13 +113,55 @@ SELECT
 	) AS [blocking request - sql text]
 FROM sys.dm_exec_sessions s
 LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id
-LEFT JOIN sys.dm_exec_query_stats deqs ON deqs.plan_handle = r.plan_handle AND deqs.sql_handle = r.sql_handle
+-- retrieve batch sql text, and its statistics on each sql text (represented as JSON)
+OUTER APPLY (
+	SELECT 
+		 (
+			 SELECT
+				REPLACE(
+					REPLACE(
+						REPLACE(dest.text, CHAR(13), ' '), -- carriage return
+						CHAR(10), ' '                      -- line feed
+					),
+					CHAR(9), ' '
+				) AS [text]
+			FROM sys.dm_exec_sql_text(r.sql_handle) AS dest
+			FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+		) AS [batch],
+		(
+			SELECT
+				REPLACE(
+					REPLACE(
+						REPLACE([statement].[text], CHAR(13), ' '), -- carriage return
+						CHAR(10), ' '                      -- line feed
+					),
+					CHAR(9), ' '
+				) AS [text],
+				deqs.*
+			FROM sys.dm_exec_query_stats deqs
+			OUTER APPLY (
+				SELECT SUBSTRING(
+					dest.text,
+					(deqs.statement_start_offset / 2) + 1,  -- start index of sql text of current executing statement in a query
+					((CASE deqs.statement_end_offset
+						WHEN -1 THEN DATALENGTH(dest.text)
+						ELSE deqs.statement_end_offset
+					END - deqs.statement_start_offset) / 2) + 1
+				) AS [text]
+				FROM sys.dm_exec_sql_text(deqs.sql_handle) AS dest
+			) AS [statement]
+			WHERE deqs.plan_handle = r.plan_handle AND deqs.sql_handle = r.sql_handle
+			FOR JSON PATH
+		) AS [statements]
+) AS [sql_statistics]
+-- sql text and query plan of current request (sql text of a request maybe belong to a larger batch) 
 OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) AS dest
 OUTER APPLY sys.dm_exec_query_plan(r.plan_handle) AS deqp
+-- identify blocking session/request and its current sql text
 LEFT JOIN sys.dm_exec_requests br ON br.session_id = r.blocking_session_id
 OUTER APPLY sys.dm_exec_sql_text(br.sql_handle) AS dest_br
 --WHERE s.session_id = @@SPID
-WHERE is_user_process = 1
+--WHERE is_user_process = 1
 GO
 
 select * from sys.dm_exec_query_stats
