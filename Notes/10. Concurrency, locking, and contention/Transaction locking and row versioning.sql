@@ -23,7 +23,7 @@
 --		- Nonrepeatable reads: same row returns different values in one transaction.
 --		- Phantom reads: repeated queries return new rows inserted by other transactions.
 --	+ Concurrency models:
---		- Pessimistic: locks resource to prevent conflicts; best for high contention.
+--		- Pessimistic: locks resource to prevent anomalies; best for high contention.
 --		- Optimistic: reads without locks, checks for conflicts at update; best for low contention.
 
 -- 3. Transaction Isolation levels:
@@ -50,7 +50,7 @@
 --	+ Lock duration depends on isolation level and optimized locking settings.
 --	+ All locks are released at transaction end.
 --	+ Trade-off: fine-grained locks increase concurrency but add overhead; coarse locks reduce overhead but block more.
---	+ Best practices: minimize lock count, use snapshot isolation cautiously, batch updates/deletes to avoid escalation, ...
+--	+ Best practices: minimize lock count, use short duration locks, use snapshot isolation cautiously, batch updates/deletes to avoid escalation, ...
 --	  Example: to delete 5000 rows - DELETE TOP (500) in a loop until @@ROWCOUNT = 0.
 
 -- 5. Lock Granularity & Hierarchy:
@@ -97,7 +97,7 @@
 -- 8. Lock Escalation:
 --	+ Converts many fine-grained locks into fewer coarse locks.
 --	+ Reduces overhead but lowers concurrency.
---	+ Escalation examples: change intent lock to correspond full lock (IX → X at table level), escalate lower granularity to higer one (page locks → table lock).
+--	+ Escalation examples: change intent lock to correspond full lock (IX → X), escalate lower granularity to higher one (page locks → table lock).
 --	+ Each escalation event operates on all locks acquired at the current statement and all previous statements within the transaction.
 --	+ Triggered only if when a statement acquires ≥ 5,000 locks on a single reference of a table.
 --	+ Engine checks for escalation every 1,250 new locks.
@@ -108,21 +108,165 @@
 
 
 
+-- Enable optimized locking (this action requires modifing metadata, stop all background tasks such as SQL Server Agent)
+USE master;
+GO
+
+ALTER DATABASE AdventureWorks2025
+SET ACCELERATED_DATABASE_RECOVERY = ON;
+GO
+
+ALTER DATABASE AdventureWorks2025
+SET OPTIMIZED_LOCKING = ON;
+GO
+
+
+
+
+-- Disable optimized locking (this action requires modifing metadata, stop all background tasks such as SQL Server Agent)
+USE master;
+GO
+
+ALTER DATABASE AdventureWorks2025
+SET OPTIMIZED_LOCKING = OFF;
+GO
+
+
+
+
+-- Verify if optimized locking is enabled
+SELECT
+    DB_NAME() AS database_name,
+    DATABASEPROPERTYEX(
+        DB_NAME(), 'IsOptimizedLockingOn'
+    ) AS is_optimized_locking_enabled;
+GO
+
+
+
+
 -- Query all existing locks
+SELECT
+    tl.request_session_id               AS [Session Id],
+    tl.request_request_id               AS [Request Id],
+    tl.resource_type                    AS [Resource Type],
+    tl.resource_subtype                 AS [Resource SubType],
+    tl.request_mode                     AS [Lock Mode],
+    tl.resource_lock_partition          AS [Resource Lock Partition],
+    tl.request_status                   AS [Request Status],
+    tl.request_owner_type               AS [Owner Type],
+    tl.request_owner_id                 AS [Owner Id],
+    DB_NAME(tl.resource_database_id)    AS [Database Name],
+
+    SCHEMA_NAME(o.schema_id)            AS [Schema Name],
+    o.name                              AS [Entity Name],
+    i.name                              AS [Index Name],
+    i.type_desc                         AS [Index Type],
+
+    p.partition_number                  AS [Data Partition Number],
+    p.partition_id                      AS [Partition Id],
+    p.hobt_id                           AS [Hobt Id],
+    au.type_desc                        AS [Allocation Type],
+
+    tl.resource_lock_partition          AS [Lock Manager Partition],
+    tl.resource_associated_entity_id    AS [Associated Entity Id],
+    tl.resource_description             AS [Resource Description],
+    tl.lock_owner_address               AS [Lock Owner Address],
+
+    es.login_name                       AS [Login],
+    es.host_name                        AS [Host],
+    es.program_name                     AS [Program Name],
+    es.status                           AS [Session Status],
+    es.cpu_time                         AS [Session CPU Time ms],
+    es.memory_usage                     AS [Session Memory Pages],
+    es.reads                            AS [Session Reads],
+    es.writes                           AS [Session Writes],
+
+    er.status                           AS [Request Status],
+    er.cpu_time                         AS [Request CPU Time ms],
+    er.total_elapsed_time               AS [Request Total Elapsed Time ms],
+    er.reads                            AS [Request Reads],
+    er.writes                           AS [Request Writes],
+    er.logical_reads                    AS [Request Logical Reads],
+    (
+		SELECT SUBSTRING(
+			dest.text,
+			(er.statement_start_offset / 2) + 1,
+			((CASE er.statement_end_offset
+				WHEN -1 THEN DATALENGTH(dest.text)
+				ELSE er.statement_end_offset
+			END - er.statement_start_offset) / 2) + 1
+		)
+		FOR XML PATH (''), TYPE
+	) AS [request sql text]
+FROM sys.dm_tran_locks AS tl
+LEFT JOIN sys.dm_exec_sessions AS es ON es.session_id = tl.request_session_id
+LEFT JOIN sys.dm_exec_requests AS er ON er.session_id = tl.request_session_id AND er.request_id = tl.request_request_id
+OUTER APPLY sys.dm_exec_sql_text(er.sql_handle) AS dest
+LEFT JOIN sys.allocation_units AS au ON tl.resource_type = N'ALLOCATION_UNIT' AND au.allocation_unit_id = tl.resource_associated_entity_id
+LEFT JOIN sys.partitions AS p ON
+    (
+        tl.resource_type IN (N'KEY', N'HOBT', N'OIB', N'PAGE', N'RID', N'XACT')
+        AND tl.resource_associated_entity_id <> 0
+        AND p.hobt_id = tl.resource_associated_entity_id
+    )
+    OR
+    (
+        tl.resource_type = N'ALLOCATION_UNIT'
+        AND
+        (
+            (au.type IN (1, 3) AND p.hobt_id = au.container_id)
+            OR
+            (au.type = 2 AND p.partition_id = au.container_id)
+        )
+    )
+LEFT JOIN sys.objects AS o ON
+    o.object_id =
+        CASE
+            WHEN tl.resource_type = N'OBJECT'
+                THEN tl.resource_associated_entity_id
+            ELSE p.object_id
+        END
+LEFT JOIN sys.indexes AS i ON i.object_id = p.object_id AND i.index_id = p.index_id
+WHERE tl.resource_database_id = DB_ID()
+    AND tl.request_type = N'LOCK'
+    AND tl.request_session_id <> @@SPID
+    AND es.is_user_process = 1
+ORDER BY 
+    tl.request_session_id,
+    CASE tl.resource_type
+        WHEN N'DATABASE' THEN 1
+        WHEN N'METADATA' THEN 2
+        WHEN N'OBJECT' THEN 3
+        WHEN N'HOBT' THEN 4
+        ELSE 4
+    END,
+    o.schema_id,
+    o.name,
+    i.index_id,
+    p.partition_number,
+    tl.resource_type,
+    tl.resource_lock_partition
+GO
+
+
 SELECT 
     tl.resource_type AS [Resource Type],
+    tl.resource_subtype AS [Resource SubType],
     tl.request_mode AS [Lock Mode],
     tl.request_status AS [Request Status],
     DB_NAME(tl.resource_database_id) AS [Database Name],
-    OBJECT_NAME(p.[object_id]) AS [Entity Name],
-    CASE tl.resource_type
-        WHEN N'PAGE' THEN tl.resource_description
+    CASE
+        WHEN tl.resource_type = 'OBJECT' THEN OBJECT_NAME(o.[object_id]) 
+        WHEN tl.resource_type IN ('KEY', 'HOBT', 'OIB', 'PAGE', 'RID') THEN OBJECT_NAME(p.[object_id]) 
         ELSE NULL
-    END AS [FileID:PageID],
-    CASE tl.resource_type
-        WHEN N'KEY' THEN tl.resource_description
-        ELSE NULL
-    END AS [Hash Key],
+    END AS [Entity Name],
+    CASE
+        WHEN tl.resource_type = 'PAGE' THEN 'PartitionID:FileID:PageID - ' + CAST(p.partition_id AS Char) + ':' + tl.resource_description
+        WHEN tl.resource_type IN ('KEY', 'RID') THEN 'PartitionID:HashKey - ' + CAST(p.partition_id AS Char) + ':' + tl.resource_description
+        WHEN tl.resource_type IN ('HOBT', 'OIB', 'PAGE') THEN 'PartitionID:' + tl.resource_type + ' - ' + CAST(p.partition_id AS Char) + tl.resource_description
+        ELSE tl.resource_type + ' - ' + tl.resource_description
+    END AS [Resource Description],
     tl.resource_associated_entity_id AS [Hobt Id],
     tl.lock_owner_address AS [Lock Owner Address],
     es.[session_id] AS [Session Id],
@@ -138,23 +282,29 @@ SELECT
 FROM sys.dm_tran_locks tl
 LEFT JOIN sys.dm_exec_sessions AS es ON tl.request_session_id = es.session_id
 LEFT JOIN sys.partitions AS p ON p.hobt_id = tl.resource_associated_entity_id
-WHERE request_type = 'LOCK' AND es.is_user_process = 1 AND es.session_id IN (57, 58) --AND tl.resource_associated_entity_id = 72057594049986560
+LEFT JOIN sys.objects o ON o.object_id = tl.resource_associated_entity_id
+LEFT JOIN sys.allocation_units au ON au.allocation_unit_id = tl.resource_associated_entity_id
+WHERE request_type = 'LOCK' 
+    AND es.is_user_process = 1  
+    AND tl.resource_database_id = DB_ID()
+    AND es.login_name = 'sa'
+    AND es.session_id <> @@SPID
+    -- AND es.session_id IN (57, 58) --AND tl.resource_associated_entity_id = 72057594049986560
 ORDER BY 
     request_session_id,
     CASE tl.resource_type
         WHEN 'DATABASE' THEN 1
         WHEN 'OBJECT' THEN 2
-        WHEN 'PAGE' THEN 3
-        WHEN 'KEY' THEN 4
+        ELSE 3
      END ASC
 GO
+
 
 
 
 -- Verify if there is lock contention
 IF OBJECT_ID('tempdb..#contention') IS NOT NULL 
     DROP TABLE #contention
-GO
 
 CREATE TABLE #contention (lock1 Nvarchar(8), lock2 Nvarchar(8), is_contention Bit DEFAULT 0)
 
@@ -271,7 +421,7 @@ ON #contention(lock1, lock2, is_contention)
 
 IF OBJECT_ID('tempdb..#temp') IS NOT NULL 
     DROP TABLE #temp
-GO
+
 
 SELECT 
     tl.resource_type AS resource_type,
@@ -321,7 +471,7 @@ ON #temp(rn, db_name, entity_name, resource_type, resource_description, request_
 
 IF OBJECT_ID('tempdb..#result') IS NOT NULL
     DROP TABLE #result
-GO
+
 
 CREATE TABLE #result (
     Id Int,
@@ -347,7 +497,7 @@ CREATE TABLE #result (
     [Writes] bigint,
     [Conflict] Int NULL
 )
-GO
+
 
 DECLARE @rn Int,
     @db_name Nvarchar(128),

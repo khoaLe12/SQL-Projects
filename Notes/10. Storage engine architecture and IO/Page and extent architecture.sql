@@ -82,3 +82,103 @@ SELECT
 FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, 'LIMITED') ips
 LEFT JOIN sys.indexes i ON i.object_id = ips.object_id AND i.index_id = ips.index_id
 WHERE ips.alloc_unit_type_desc IN ('ROW_OVERFLOW_DATA', 'LOB_DATA')
+
+
+
+
+-- List data pages per table (types of pages, type of allocation unit, and fragmentation on DATA_PAGE, INDEX_PAGE)
+SELECT
+	DB_NAME(db_file.database_id) AS [db name],
+	db_file.name AS [db file name],
+	db_file.physical_name AS [physical location],
+	SCHEMA_NAME(t.schema_id) AS [schema name],
+	t.object_id AS [table_id],
+	t.name AS [table name],
+	p.partition_id AS [partition id],
+	p.rows AS [rows of partition],
+	CASE 
+		WHEN p.index_id	= 0 THEN 'Heap'
+		WHEN p.index_id	= 1 THEN 'Clustered Index'
+		WHEN p.index_id	>= 256000 THEN 'XML'
+		ELSE 'Nonclustered index'
+	END AS [index type],
+	a.type_desc AS [allocation type desc],
+	a.allocation_unit_id AS [allocation id],
+	page_alloc.[file id],
+	page_alloc.[page type],
+	page_alloc.[page ids],
+	page_alloc.[number of pages],
+	FORMAT(ips.avg_fragmentation_in_percent, '##0.###') + '%' AS [avg fragmentation percent],
+	ISNULL(ips.fragment_count, 0) AS [fragment count],
+	ISNULL(ips.avg_fragment_size_in_pages, 0) AS [avg fragment size]
+FROM sys.master_files db_file
+CROSS JOIN sys.tables t
+JOIN sys.partitions p ON t.object_id = p.object_id
+JOIN sys.allocation_units a 
+	ON a.container_id = 
+		CASE
+			WHEN p.index_id < 256 THEN p.hobt_id
+			ELSE p.partition_id
+		END
+CROSS APPLY (
+	SELECT 
+		file_id AS [file id],
+		page_type_desc AS [page type],
+		Count(*) AS [number of pages],
+		STRING_AGG(CAST(allocated_page_page_id AS VARCHAR(MAX)), ', ') WITHIN GROUP (ORDER BY allocated_page_page_id ASC) AS [page ids] 
+	FROM sys.dm_db_database_page_allocations(db_file.database_id, t.object_id, p.index_id, NULL, 'DETAILED')
+	WHERE allocation_unit_id = a.allocation_unit_id
+	GROUP BY allocation_unit_id, page_type_desc
+) AS page_alloc
+LEFT JOIN (
+	SELECT 
+		object_id,
+		index_id,
+		hobt_id,
+		alloc_unit_type_desc COLLATE SQL_Latin1_General_CP1_CI_AS AS alloc_unit_type_desc,
+		avg_fragmentation_in_percent,
+		fragment_count,
+		avg_fragment_size_in_pages
+	FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, 'LIMITED')
+) ips ON ips.object_id = t.object_id 
+	AND ips.index_id = p.index_id 
+	AND ips.alloc_unit_type_desc = a.type_desc
+	AND page_alloc.[page type] IN ('DATA_PAGE', 'INDEX_PAGE')
+WHERE db_file.database_id = DB_ID()
+	AND db_file.type = 0
+ORDER BY [db name], [schema name], [table name], [index type], [allocation type desc];
+GO
+
+
+
+
+
+-- Create partitioned table that has 3 allocation units (IN_ROW_DATA, LOB_DATA, ROW_OVERFLOW_DATA)
+CREATE PARTITION FUNCTION myRangePF1 (datetime2(0))
+	AS RANGE LEFT FOR VALUES ('2026-01-01', '2026-02-01', '2026-03-01')
+GO
+
+CREATE PARTITION SCHEME myRangePS1
+	AS PARTITION myRangePF1
+	ALL TO ('PRIMARY')
+GO
+
+-- total variable length columns > 8060 -> ROW_OVERFLOW_DATA
+-- if col4 has value > 8060 (estimated) -> LOB_DATA
+CREATE TABLE dbo.PartitionTable (
+	col1 datetime2(0) PRIMARY KEY,
+	col2 varchar(5000),
+	col3 varchar(5000),
+	col4 varchar(MAX)
+) ON myRangePS1(col1)
+
+
+
+SELECT o.object_id, p.partition_id, p.partition_number, au.*
+FROM sys.objects o
+LEFT JOIN sys.partitions p ON p.object_id = o.object_id
+LEFT JOIN sys.allocation_units AS au ON
+	(au.type IN (1, 3) AND p.hobt_id = au.container_id)
+    OR
+    (au.type = 2 AND p.partition_id = au.container_id)
+WHERE o.object_id = OBJECT_ID('dbo.PartitionTable')

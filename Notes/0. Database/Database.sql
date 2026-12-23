@@ -8,7 +8,7 @@ GO
 CREATE DATABASE Sales ON
 (
 	NAME = Sales_dat, -- this is primary file by default
-	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\DATA\saledat.mdf',
+	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\saledat.mdf',
 	SIZE = 10, -- MB type is used be default if MB or KB aren't specified
 	MAXSIZE = 50,
 	FILEGROWTH = 5
@@ -16,7 +16,7 @@ CREATE DATABASE Sales ON
 LOG ON
 (
 	NAME = Sales_log,
-	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\DATA\salelog.ldf',
+	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\salelog.ldf',
 	SIZE = 5 MB,
 	MAXSIZE = 25 MB,
 	FILEGROWTH = 5 MB
@@ -35,14 +35,14 @@ ALTER DATABASE Sales
 ADD FILE
 (
 	NAME = datafile1,
-	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\DATA\salesdat1.mdf',
+	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\salesdat1.mdf',
 	SIZE = 5MB,
 	MAXSIZE = 100MB,
 	FILEGROWTH = 5MB
 ),
 (
 	NAME = datafile2,
-	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\DATA\salesdat2.mdf',
+	FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL17.MSSQLSERVER\MSSQL\DATA\salesdat2.mdf',
 	SIZE = 5MB,
 	MAXSIZE = 100MB,
 	FILEGROWTH = 5MB
@@ -120,8 +120,10 @@ GROUP BY
 	u.type_desc,
 	t.schema_id
 ORDER BY
-	Used_Space_kb desc,
-	ObjectName
+	schema_name,
+	ObjectName,
+	Used_Space_kb desc
+	
 
 
 

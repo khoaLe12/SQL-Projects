@@ -80,9 +80,6 @@
 
 
 
-
-select * from person.address
-
 SELECT	
 	r.session_id,
 	r.request_id,
@@ -151,7 +148,22 @@ SELECT
 			ELSE 1
 		END
 	AS Bit) AS has_plan_statement_stats,
-	query_stats.[value] AS query_stats
+	query_stats.[value] AS query_stats,
+
+	-- BLOCKING SESSION INFORMATION	
+	bs.session_id AS blocking_session,
+	bs.status AS blocking_session_status,
+	bs.last_request_start_time AS blocking_session_last_request_start,
+	bs.last_request_end_time AS blocking_session_last_request_end,
+	br.request_id AS blocking_request,
+	br.status AS blocking_request_status,
+	JSON_QUERY(REPLACE(
+		REPLACE(
+			REPLACE(blocking_text.sql_text, NCHAR(13), N' '),
+			NCHAR(10), N' '
+		),
+		NCHAR(9), N' '
+	)) AS blocking_request_sql_text
 FROM sys.dm_exec_requests r 
 LEFT JOIN sys.dm_exec_sessions s On r.session_id = s.session_id
 OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) AS dest
@@ -234,6 +246,104 @@ LEFT JOIN (
 	FROM tempdb.sys.dm_db_task_space_usage
 	GROUP BY session_id, request_id
 ) AS tempdb_usage ON tempdb_usage.session_id = r.session_id AND tempdb_usage.request_id = r.request_id
-WHERE s.session_id = @@SPID
+LEFT JOIN sys.dm_exec_sessions bs ON bs.session_id = r.blocking_session_id
+LEFT JOIN sys.dm_exec_requests br ON br.session_id = r.blocking_session_id
+OUTER APPLY sys.dm_exec_sql_text(br.sql_handle) AS dest_br
+OUTER APPLY (
+	SELECT SUBSTRING(
+		dest_br.text,
+		(br.statement_start_offset / 2) + 1,
+		(
+			CASE br.statement_end_offset
+				WHEN -1 THEN DATALENGTH(dest_br.text)
+				ELSE br.statement_end_offset
+			END - br.statement_start_offset
+		) / 2 + 1
+	) AS sql_text
+) AS blocking_text
+WHERE s.is_user_process = 1 
+	--AND s.session_id = @@SPID
 GO
 
+
+
+
+
+SELECT 
+	-- PROCEDURE-LEVEL STATS
+	deps.database_id,
+	OBJECT_NAME(deps.object_id) AS object_name,
+	deps.type,
+	deps.sql_handle,
+	deps.plan_handle,
+	deps.cached_time,
+	deps.last_execution_time,
+	deps.execution_count,
+	deps.total_worker_time / 1000.0 AS total_cpu_time_ms,
+	deps.last_worker_time / 1000.0 AS last_worker_time_ms,
+	deps.total_physical_reads AS total_physical_reads,
+	deps.last_physical_reads AS last_physical_reads,
+	deps.total_logical_reads AS total_logical_reads,
+	deps.last_logical_reads AS last_logical_reads,
+	deps.total_logical_writes AS total_logical_writes,
+	deps.last_logical_writes AS last_logical_writes,
+	deps.total_elapsed_time AS total_elapsed_time,
+	deps.last_elapsed_time AS last_elapsed_time,
+
+	-- STATEMENT-LEVEL STATS
+	CAST(
+		CASE
+			WHEN query_stats.[value] = JSON_QUERY('[]') THEN 0
+			ELSE 1
+		END
+	AS Bit) AS has_matching_statement_stats,
+	JSON_QUERY(query_stats.[value]) AS query_stats
+FROM sys.dm_exec_procedure_stats deps
+OUTER APPLY (
+	SELECT (
+		SELECT
+			REPLACE(
+				REPLACE(
+					REPLACE(statement_text.[value], NCHAR(13), N' '),
+					NCHAR(10), N' '
+				),
+				NCHAR(9), N' '
+			)AS statement_text,
+			deqs.statement_start_offset AS statement_start_offset,
+			deqs.statement_end_offset AS statement_end_offset,
+			deqs.creation_time AS statement_creation_time,
+			deqs.last_execution_time AS statement_last_execution_time,
+			deqs.execution_count AS statement_execution_count,
+			deqs.total_worker_time AS statement_total_cpu_time_ms,
+			deqs.last_worker_time / 1000.0 AS statement_last_worker_time_ms,
+			deqs.total_physical_reads AS statement_total_physical_reads,
+			deqs.last_physical_reads AS statement_last_physical_reads,
+			deqs.total_logical_reads AS statement_total_logical_reads,
+			deqs.last_logical_reads AS statement_last_logical_reads,
+			deqs.total_logical_writes AS statement_total_logical_writes,
+			deqs.last_logical_writes AS statement_last_logical_writes,
+			deqs.total_elapsed_time AS statement_total_elapsed_time,
+			deqs.last_elapsed_time AS statement_last_elapsed_time,
+			deqs.total_dop AS statement_total_dop,
+			deqs.last_dop AS statement_last_dop
+		FROM sys.dm_exec_query_stats deqs
+		OUTER APPLY (
+			SELECT 
+				SUBSTRING(
+					dest.text,
+					(deqs.statement_start_offset / 2) + 1,
+					(
+						CASE deqs.statement_end_offset
+							WHEN -1 THEN DATALENGTH(dest.text)
+							ELSE deqs.statement_end_offset
+						END - deqs.statement_start_offset
+					) / 2 + 1
+				) AS [value]
+			FROM sys.dm_exec_sql_text(deqs.sql_handle) AS dest
+		) AS [statement_text]
+		WHERE deqs.plan_handle = deps.plan_handle AND deqs.sql_handle = deps.sql_handle 
+		FOR JSON PATH
+	) AS [value]
+) AS query_stats
+WHERE database_id = DB_ID() AND object_id = OBJECT_ID('[dbo].[testProc]', 'P')
+GO

@@ -73,7 +73,7 @@
 --	+ Bucket count specified at creation:
 --		- Too few buckets → long chains, collisions, slower lookups.
 --		- Too many buckets → wasted memory.
---	+ Best for exact maches (exact values of all key columns), small range search, and table has no dulicates.
+--	+ Best for exact matches (exact values of all key columns), small range search, and table has no dulicates.
 --	+ Poor choice for columns with many duplicate values.
 
 -- 10. Memory-optimized nonclustered index (Bw-tree):

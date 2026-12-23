@@ -24,7 +24,7 @@
 --		- Commands are sent as either a TDS:SQLBatch (plain T-SQL statements) or a TDS:RPCRequest (executed stored procedures) packet.
 --	+ Step 6: TCP four-way closing handshake
 --		- Microsoft drivers use the four-way handshake to close connections.
---		- Firstly, the client sends a FIN packet to ther server, which the server responds to with an ACK.
+--		- Firstly, the client sends a FIN packet to the server, which the server responds to with an ACK.
 --		- The server then sends its own FIN packet, which the client acknowledges (ACK).
 
 

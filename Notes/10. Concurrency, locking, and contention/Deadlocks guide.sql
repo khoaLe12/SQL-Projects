@@ -2,7 +2,7 @@
 -- DEADLOCKS GUIDE
 
 -- 1. Deadlock Basics:
---	+ A deadlock ocuurs when two or more tasks block each other by holding resources the other needs.
+--	+ A deadlock occurs when two or more tasks block each other by holding resources the other needs.
 --	+ This creates a cyclic dependency: each transaction waits for the other to release its lock.
 --	+ Deadlocks cause transactions to wait indefinitely unless resolved.
 --	+ SQL Server's Deadlock Monitor detects cycles and resolves them by terminating one transaction (the victim).
@@ -11,12 +11,12 @@
 
 -- 2. Resources Prone to Deadlocks: 
 --	+ Locks: common cause when transactons hold conflicting locks.
---	  Ex: T1 holds S lock on R1, requests X lock on r2; T2 holds S lock on R2, requests X lock on R1 → cycle.
+--	  Ex: T1 holds S lock on R1, requests X lock on R2; T2 holds S lock on R2, requests X lock on R1 → cycle.
 --	+ Worker Threads: if a session releases its worker while holding locks, and other sessions run all available threads that wait for the locks to be released 
 --	  → the session A continues its task but can't acquire a worker thread → the session can't commit and release the locks.
 --	+ Memory: queries waiting for memory grants can deadlock if total available memory is insufficient.
 --	  Ex: 2 concurrent queries acquire 10MB and 20MB of memory.
---		  Both queries require additional 30MB but the available memory is 10MB.
+--		  Both queries require additional 20MB but the available memory is 10MB.
 --		  → both queries must wait for each other to release memory, which results in deadlock.
 --	+ Parallel Query Execution: exchange ports (producer/consumer threads) can block each other.
 --	+ MARS (Multiple Active Result Sets): interleaving multiple requests under MARS can cause deadlocks.
@@ -53,11 +53,11 @@
 --		- Prefer row versioning isolation (RCSI, SNAPSHOT) to eliminate shared lock contention.
 --		- Use bound connections so related sessions can share locks and cooperate with each other
 
--- 6. Demonstrating a Dealock:
+-- 6. Demonstrating a Deadlock:
 --	+ Example scenario:
 --		- Session S1: begins transaction, updates R1 (no commit).
 --		- Session S2: attempt to update R2 using value from R1 (blocked by S1) → S2 has to wait until S1 commit.
---		- S1 the tries to update R2 (blocked by S2).
+--		- S1 then tries to update R2 (blocked by S2).
 --		- Result: cycle dependency → deadlock.
 
 

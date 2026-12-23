@@ -43,7 +43,7 @@
 
 
 -- QUERY CURRENT EXECUTING REQUEST, RETRIEVE ITS SQL TEXT AND QUERY PLAN, AND COLLECT STATISTICS OF THE QUERY
--- EXECUTE THIS BATCH TO LIST ACCUMULATIVE STATISTICS OF ALL STATEMENTS
+-- EXECUTE THIS BATCH TO LIST ACCUMULATIVE STATISTICS OF ALL STATEMENTSz
 SELECT
 	-- REQUEST INFORMATIONS
 	r.session_id,
@@ -85,12 +85,28 @@ SELECT
 	-- STATEMENT-LEVEL STATS
 	CAST(
 		CASE
-			WHEN query_stats.[value] = JSON_QUERY('{}') THEN 0
+			WHEN query_stats.[value] = JSON_QUERY('[]') OR query_stats.[value] IS NULL THEN 0
 			ELSE 1
 		END
-	AS Bit) AS has_matching_statement_stats,
-	query_stats.[value] AS query_stats
+	AS Bit) AS has_plan_statement_stats,
+	query_stats.[value] AS query_stats,
+
+	-- BLOCKING SESSION INFORMATION	
+	bs.session_id AS blocking_session,
+	bs.status AS blocking_session_status,
+	bs.last_request_start_time AS blocking_session_last_request_start,
+	bs.last_request_end_time AS blocking_session_last_request_end,
+	br.request_id AS blocking_request,
+	br.status AS blocking_request_status,
+	JSON_QUERY(REPLACE(
+		REPLACE(
+			REPLACE(blocking_text.sql_text, NCHAR(13), N' '),
+			NCHAR(10), N' '
+		),
+		NCHAR(9), N' '
+	)) AS blocking_request_sql_text
 FROM sys.dm_exec_requests r
+LEFT JOIN sys.dm_exec_sessions s On r.session_id = s.session_id
 OUTER APPLY sys.dm_exec_sql_text(r.sql_handle) AS dest
 LEFT JOIN sys.query_store_query_text text_store ON text_store.statement_sql_handle = r.statement_sql_handle
 OUTER APPLY sys.dm_exec_query_plan(r.plan_handle) AS deqp
@@ -139,10 +155,26 @@ OUTER APPLY (
 			FROM sys.dm_exec_sql_text(deqs.sql_handle) AS dest
 		) AS [statement_text]
 		WHERE deqs.plan_handle = r.plan_handle AND deqs.sql_handle = r.sql_handle 
-		FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+		FOR JSON PATH
 	) AS [value]
 ) AS query_stats
-WHERE r.session_id = @@SPID
+LEFT JOIN sys.dm_exec_sessions bs ON bs.session_id = r.blocking_session_id
+LEFT JOIN sys.dm_exec_requests br ON br.session_id = r.blocking_session_id
+OUTER APPLY sys.dm_exec_sql_text(br.sql_handle) AS dest_br
+OUTER APPLY (
+	SELECT SUBSTRING(
+		dest_br.text,
+		(br.statement_start_offset / 2) + 1,
+		(
+			CASE br.statement_end_offset
+				WHEN -1 THEN DATALENGTH(dest_br.text)
+				ELSE br.statement_end_offset
+			END - br.statement_start_offset
+		) / 2 + 1
+	) AS sql_text
+) AS blocking_text
+WHERE s.is_user_process = 1
+	--AND r.session_id = @@SPID
 GO
 
 
@@ -182,7 +214,7 @@ SELECT
 	-- STATEMENT-LEVEL STATS
 	CAST(
 		CASE
-			WHEN query_stats.[value] = JSON_QUERY('{}') THEN 0
+			WHEN query_stats.[value] = JSON_QUERY('[]') THEN 0
 			ELSE 1
 		END
 	AS Bit) AS has_matching_statement_stats,
@@ -231,7 +263,7 @@ OUTER APPLY (
 			FROM sys.dm_exec_sql_text(deqs.sql_handle) AS dest
 		) AS [statement_text]
 		WHERE deqs.plan_handle = deps.plan_handle AND deqs.sql_handle = deps.sql_handle 
-		FOR JSON PATH, WITHOUT_ARRAY_WRAPPER
+		FOR JSON PATH
 	) AS [value]
 ) AS query_stats
 WHERE database_id = DB_ID() AND object_id = OBJECT_ID('[dbo].[testProc]', 'P')
